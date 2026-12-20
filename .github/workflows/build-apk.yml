@@ -1,0 +1,47 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Enable pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.12.0
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile=false
+
+      - name: Configure EAS project
+        run: npx eas-cli@latest init --non-interactive
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Build APK
+        run: npx eas-cli@latest build --platform android --profile preview --non-interactive --wait
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Download APK artifact
+        run: |
+          mkdir -p artifacts
+          npx eas-cli@latest build:list --platform android --status finished --limit 1 --json > build.json
+          node -e "const fs=require('fs'); const d=JSON.parse(fs.readFileSync('build.json')); const u=d[0]?.artifacts?.buildUrl; if(!u) throw new Error('APK build URL tidak ditemukan'); console.log(u); require('https').get(u,r=>r.pipe(fs.createWriteStream('artifacts/superclone.apk')));"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: superclone-apk
+          path: artifacts/superclone.apk
