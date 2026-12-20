@@ -29,6 +29,7 @@ const apps: AppItem[] = [
   { id: "tiktok", name: "TikTok", category: "Sosial Media", icon: "musical-notes", color: "#111827" },
   { id: "mobile-legends", name: "Mobile Legends", category: "Game", icon: "game-controller", color: "#F59E0B" },
   { id: "youtube", name: "YouTube", category: "Lainnya", icon: "logo-youtube", color: "#FF0033" },
+  { id: "muse-ai", name: "Muse AI", category: "Lainnya", icon: "sparkles", color: "#8B5CF6" },
 ];
 const categories: Category[] = ["Semua", "Sosial Media", "Chat", "Game", "Lainnya"];
 const KEY = "superclone_state_v1";
