@@ -23,11 +23,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile=false
 
-      - name: Configure EAS project
-        run: npx eas-cli@latest init --account mylnnightmare --non-interactive
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-
       - name: Build APK
         run: npx eas-cli@latest build --platform android --profile preview --non-interactive --wait
         env:
