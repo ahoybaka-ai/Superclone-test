@@ -13,7 +13,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Enable pnpm
         uses: pnpm/action-setup@v4
@@ -24,7 +24,7 @@ jobs:
         run: pnpm install --frozen-lockfile=false
 
       - name: Configure EAS project
-        run: npx eas-cli@latest init --non-interactive
+        run: npx eas-cli@latest init --account mylnnightmare --non-interactive
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
 
