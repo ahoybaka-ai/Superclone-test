@@ -1,48 +1,99 @@
-import { ScrollView, Text, View, TouchableOpacity } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Ionicons } from "@expo/vector-icons";
+import { useEffect, useMemo, useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  Modal,
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 
-import { ScreenContainer } from "@/components/screen-container";
+type Category = "Semua" | "Sosial Media" | "Chat" | "Game" | "Lainnya";
+type AppItem = { id: string; name: string; category: Exclude<Category, "Semua">; icon: keyof typeof Ionicons.glyphMap; color: string };
+type Clone = AppItem & { cloneId: string; cloneName: string; createdAt: number };
 
-/**
- * Home Screen - NativeWind Example
- *
- * This template uses NativeWind (Tailwind CSS for React Native).
- * You can use familiar Tailwind classes directly in className props.
- *
- * Key patterns:
- * - Use `className` instead of `style` for most styling
- * - Theme colors: use tokens directly (bg-background, text-foreground, bg-primary, etc.); no dark: prefix needed
- * - Responsive: standard Tailwind breakpoints work on web
- * - Custom colors defined in tailwind.config.js
- */
+const apps: AppItem[] = [
+  { id: "whatsapp", name: "WhatsApp", category: "Chat", icon: "logo-whatsapp", color: "#25D366" },
+  { id: "telegram", name: "Telegram", category: "Chat", icon: "paper-plane", color: "#2AABEE" },
+  { id: "instagram", name: "Instagram", category: "Sosial Media", icon: "logo-instagram", color: "#E1306C" },
+  { id: "facebook", name: "Facebook", category: "Sosial Media", icon: "logo-facebook", color: "#1877F2" },
+  { id: "tiktok", name: "TikTok", category: "Sosial Media", icon: "musical-notes", color: "#111827" },
+  { id: "mobile-legends", name: "Mobile Legends", category: "Game", icon: "game-controller", color: "#F59E0B" },
+  { id: "youtube", name: "YouTube", category: "Lainnya", icon: "logo-youtube", color: "#FF0033" },
+];
+const categories: Category[] = ["Semua", "Sosial Media", "Chat", "Game", "Lainnya"];
+const KEY = "superclone_state_v1";
+
 export default function HomeScreen() {
-  return (
-    <ScreenContainer className="p-6">
-      <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
-        <View className="flex-1 gap-8">
-          {/* Hero Section */}
-          <View className="items-center gap-2">
-            <Text className="text-4xl font-bold text-foreground">Welcome</Text>
-            <Text className="text-base text-muted text-center">
-              Edit app/(tabs)/index.tsx to get started
-            </Text>
-          </View>
+  const [clones, setClones] = useState<Clone[]>([]);
+  const [screen, setScreen] = useState<"home" | "picker" | "settings">("home");
+  const [dark, setDark] = useState(false);
+  const [english, setEnglish] = useState(false);
+  const [pin, setPin] = useState("");
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState<Category>("Semua");
+  const [selected, setSelected] = useState<AppItem | null>(null);
+  const [progress, setProgress] = useState(false);
+  const [rename, setRename] = useState<Clone | null>(null);
+  const [renameText, setRenameText] = useState("");
+  const [hydrated, setHydrated] = useState(false);
 
-          {/* Example Card */}
-          <View className="w-full max-w-sm self-center bg-surface rounded-2xl p-6 shadow-sm border border-border">
-            <Text className="text-lg font-semibold text-foreground mb-2">NativeWind Ready</Text>
-            <Text className="text-sm text-muted leading-relaxed">
-              Use Tailwind CSS classes directly in your React Native components.
-            </Text>
-          </View>
+  useEffect(() => {
+    AsyncStorage.getItem(KEY).then((raw) => {
+      if (raw) {
+        const saved = JSON.parse(raw) as { clones?: Clone[]; dark?: boolean; english?: boolean; pin?: string };
+        setClones(saved.clones ?? []); setDark(saved.dark ?? false); setEnglish(saved.english ?? false); setPin(saved.pin ?? "");
+      }
+      setHydrated(true);
+    });
+  }, []);
+  useEffect(() => { if (hydrated) AsyncStorage.setItem(KEY, JSON.stringify({ clones, dark, english, pin })); }, [clones, dark, english, pin, hydrated]);
 
-          {/* Example Button */}
-          <View className="items-center">
-            <TouchableOpacity className="bg-primary px-6 py-3 rounded-full active:opacity-80">
-              <Text className="text-background font-semibold">Get Started</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </ScrollView>
-    </ScreenContainer>
-  );
+  const colors = dark ? palette.dark : palette.light;
+  const filtered = useMemo(() => apps.filter((app) => (category === "Semua" || app.category === category) && app.name.toLowerCase().includes(search.toLowerCase())), [category, search]);
+  const t = english ? { home: "My Clones", add: "Add Clone", empty: "Belum ada clone", emptySub: "Tambahkan aplikasi untuk mulai mengatur ruang akun kedua.", picker: "Choose an app", settings: "Settings", clone: "Clone Now", search: "Cari aplikasi..." } : { home: "Clone Saya", add: "Tambah Clone", empty: "Belum ada clone", emptySub: "Tambahkan aplikasi untuk mulai mengatur ruang akun kedua.", picker: "Pilih Aplikasi", settings: "Pengaturan", clone: "Clone Sekarang", search: "Cari aplikasi..." };
+
+  const createClone = () => {
+    if (!selected) return;
+    setProgress(true);
+    setTimeout(() => {
+      const count = clones.filter((c) => c.id === selected.id).length + 1;
+      setClones((current) => [...current, { ...selected, cloneId: `${selected.id}-${Date.now()}`, cloneName: `${selected.name} Clone ${count}`, createdAt: Date.now() }]);
+      setProgress(false); setSelected(null); setScreen("home");
+    }, 700);
+  };
+  const openClone = (clone: Clone) => Alert.alert("Launcher workflow", `${clone.cloneName}\n\nVirtualisasi penuh aplikasi pihak ketiga belum tersedia di Android biasa. Metadata clone ini siap diteruskan ke modul native container jika ditambahkan.`, [{ text: "Mengerti" }]);
+  const deleteClone = (clone: Clone) => Alert.alert("Hapus clone?", `${clone.cloneName} akan dihapus dari daftar.`, [{ text: "Batal", style: "cancel" }, { text: "Hapus", style: "destructive", onPress: () => setClones((items) => items.filter((x) => x.cloneId !== clone.cloneId)) }]);
+
+  return <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}><StatusBar barStyle={dark ? "light-content" : "dark-content"} />
+    <View style={styles.container}>
+      {screen === "home" && <>
+        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+          <View style={styles.topRow}><View><Text style={[styles.eyebrow, { color: colors.muted }]}>SUPER CLONE</Text><Text style={[styles.title, { color: colors.text }]}>{t.home}</Text></View><Pressable onPress={() => setScreen("settings")} style={[styles.iconButton, { backgroundColor: colors.card }]}><Ionicons name="settings-outline" size={21} color={colors.text} /></Pressable></View>
+          <View style={styles.hero}><View style={styles.heroPurple} /><View><Text style={styles.heroKicker}>DUAL ACCOUNT, LEBIH RAPI</Text><Text style={styles.heroTitle}>Satu ponsel.{"\n"}Lebih banyak ruang.</Text><Text style={styles.heroSub}>Kelola metadata akun keduamu dalam satu tempat.</Text></View><View style={styles.heroMark}><View style={styles.markSmall} /><View style={styles.markBig} /></View></View>
+          <Pressable onPress={() => setScreen("picker")} style={styles.addButton}><Ionicons name="add" size={24} color="#fff" /><Text style={styles.addText}>{t.add}</Text><Ionicons name="arrow-forward" size={19} color="#fff" /></Pressable>
+          <View style={styles.sectionRow}><Text style={[styles.sectionTitle, { color: colors.text }]}>Ruang aktif</Text><Text style={[styles.count, { color: colors.muted }]}>{clones.length} clone</Text></View>
+          {clones.length === 0 ? <View style={[styles.empty, { backgroundColor: colors.card, borderColor: colors.border }]}><View style={styles.emptyIcon}><Ionicons name="copy-outline" size={27} color="#6C5CE7" /></View><Text style={[styles.emptyTitle, { color: colors.text }]}>{t.empty}</Text><Text style={[styles.emptySub, { color: colors.muted }]}>{t.emptySub}</Text></View> : <View style={styles.grid}>{clones.map((clone) => <Pressable key={clone.cloneId} onPress={() => openClone(clone)} onLongPress={() => Alert.alert(clone.cloneName, "Pilih tindakan", [{ text: "Buka", onPress: () => openClone(clone) }, { text: "Ganti Nama", onPress: () => { setRename(clone); setRenameText(clone.cloneName); } }, { text: "Hapus Clone", style: "destructive", onPress: () => deleteClone(clone) }, { text: "Batal", style: "cancel" }])} style={[styles.cloneCard, { backgroundColor: colors.card, borderColor: colors.border }]}><View style={[styles.appIcon, { backgroundColor: clone.color }]}><Ionicons name={clone.icon} size={28} color="#fff" /></View><View style={styles.cloneBadge}><Text style={styles.badgeText}>CLONE</Text></View><Text numberOfLines={1} style={[styles.cloneName, { color: colors.text }]}>{clone.cloneName}</Text><Text style={[styles.cloneStatus, { color: colors.muted }]}>Siap dibuka</Text></Pressable>)}</View>}
+        </ScrollView>
+      </>}
+      {screen === "picker" && <><View style={styles.pageHeader}><Pressable onPress={() => setScreen("home")}><Ionicons name="arrow-back" size={24} color={colors.text} /></Pressable><Text style={[styles.pageTitle, { color: colors.text }]}>{t.picker}</Text><View style={{ width: 24 }} /></View><FlatList data={filtered} keyExtractor={(item) => item.id} contentContainerStyle={styles.pickerList} ListHeaderComponent={<><View style={[styles.searchBox, { backgroundColor: colors.card }]}><Ionicons name="search" size={20} color={colors.muted} /><TextInput value={search} onChangeText={setSearch} placeholder={t.search} placeholderTextColor={colors.muted} style={[styles.searchInput, { color: colors.text }]} /></View><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>{categories.map((item) => <Pressable key={item} onPress={() => setCategory(item)} style={[styles.chip, category === item && styles.chipActive]}><Text style={[styles.chipText, category === item && styles.chipTextActive]}>{item}</Text></Pressable>)}</ScrollView></>} renderItem={({ item }) => { const existing = clones.some((c) => c.id === item.id); return <Pressable onPress={() => setSelected(item)} style={[styles.appRow, { backgroundColor: colors.card, borderColor: selected?.id === item.id ? "#6C5CE7" : colors.border }]}><View style={[styles.appIconSmall, { backgroundColor: item.color }]}><Ionicons name={item.icon} size={23} color="#fff" /></View><View style={{ flex: 1 }}><Text style={[styles.appName, { color: colors.text }]}>{item.name}</Text><Text style={[styles.appCategory, { color: colors.muted }]}>{item.category}</Text></View>{existing && <Text style={styles.already}>✓ Clone</Text>}{selected?.id === item.id && <Ionicons name="checkmark-circle" size={24} color="#6C5CE7" />}</Pressable>}} />{selected && <View style={[styles.bottomAction, { backgroundColor: colors.card }]}><Text style={[styles.selectionText, { color: colors.text }]}>{selected.name} dipilih</Text><Pressable disabled={progress} onPress={createClone} style={styles.cloneButton}>{progress ? <ActivityIndicator color="#fff" /> : <Text style={styles.cloneButtonText}>{t.clone}</Text>}</Pressable></View>}</>}
+      {screen === "settings" && <ScrollView contentContainerStyle={styles.scroll}><View style={styles.pageHeader}><Pressable onPress={() => setScreen("home")}><Ionicons name="arrow-back" size={24} color={colors.text} /></Pressable><Text style={[styles.pageTitle, { color: colors.text }]}>{t.settings}</Text><View style={{ width: 24 }} /></View><View style={[styles.profileCard, { backgroundColor: colors.card }]}><View style={styles.profileIcon}><Ionicons name="shield-checkmark" size={25} color="#fff" /></View><View><Text style={[styles.appName, { color: colors.text }]}>Super Clone</Text><Text style={[styles.appCategory, { color: colors.muted }]}>v1.0.0 · Local storage</Text></View></View><Text style={[styles.settingLabel, { color: colors.muted }]}>PREFERENSI</Text><View style={[styles.settingGroup, { backgroundColor: colors.card }]}><SettingRow icon="moon-outline" title="Mode gelap" color={colors} right={<Switch value={dark} onValueChange={setDark} trackColor={{ true: "#6C5CE7" }} />} /><SettingRow icon="language-outline" title="English" color={colors} right={<Switch value={english} onValueChange={setEnglish} trackColor={{ true: "#6C5CE7" }} />} /><SettingRow icon="lock-closed-outline" title="PIN aplikasi" color={colors} right={<Pressable onPress={() => { Alert.prompt?.("PIN 4 digit", "Masukkan PIN baru", (value) => value && value.length === 4 && setPin(value)); if (!Alert.prompt) Alert.alert("PIN aplikasi", pin ? "PIN sudah tersimpan." : "PIN dapat diatur pada build native Android."); }}><Text style={styles.actionText}>{pin ? "Aktif" : "Atur"}</Text></Pressable>} /></View><Text style={[styles.settingLabel, { color: colors.muted }]}>DATA</Text><Pressable onPress={() => Alert.alert("Hapus semua clone?", "Semua metadata clone akan dihapus.", [{ text: "Batal", style: "cancel" }, { text: "Hapus", style: "destructive", onPress: () => setClones([]) }])} style={[styles.dangerRow, { backgroundColor: colors.card }]}><Ionicons name="trash-outline" size={20} color="#EF4444" /><Text style={styles.dangerText}>Hapus Semua Clone</Text></Pressable><Text style={[styles.note, { color: colors.muted }]}>Catatan: aplikasi biasa tidak dapat mengisolasi data aplikasi pihak ketiga tanpa virtualisasi native khusus. Super Clone menjaga status ini tetap transparan.</Text></ScrollView>}
+      <View style={[styles.nav, { backgroundColor: colors.card, borderColor: colors.border }]}><NavItem icon="grid-outline" label="Clone" active={screen === "home"} onPress={() => setScreen("home")} color={colors} /><NavItem icon="add-circle-outline" label="Tambah" active={screen === "picker"} onPress={() => setScreen("picker")} color={colors} /><NavItem icon="settings-outline" label="Atur" active={screen === "settings"} onPress={() => setScreen("settings")} color={colors} /></View>
+    </View>
+    <Modal visible={!!rename} transparent animationType="fade" onRequestClose={() => setRename(null)}><View style={styles.modalBackdrop}><View style={[styles.modal, { backgroundColor: colors.card }]}><Text style={[styles.modalTitle, { color: colors.text }]}>Ganti nama clone</Text><TextInput value={renameText} onChangeText={setRenameText} autoFocus style={[styles.renameInput, { color: colors.text, borderColor: colors.border }]} /><View style={styles.modalActions}><Pressable onPress={() => setRename(null)}><Text style={styles.cancelText}>Batal</Text></Pressable><Pressable onPress={() => { if (renameText.trim() && rename) setClones((items) => items.map((x) => x.cloneId === rename.cloneId ? { ...x, cloneName: renameText.trim() } : x)); setRename(null); }}><Text style={styles.actionText}>Simpan</Text></Pressable></View></View></View></Modal>
+  </SafeAreaView>;
 }
+
+function SettingRow({ icon, title, color, right }: { icon: keyof typeof Ionicons.glyphMap; title: string; color: typeof palette.light; right: React.ReactNode }) { return <View style={styles.settingRow}><Ionicons name={icon} size={21} color="#6C5CE7" /><Text style={[styles.settingTitle, { color: color.text }]}>{title}</Text>{right}</View>; }
+function NavItem({ icon, label, active, onPress, color }: { icon: keyof typeof Ionicons.glyphMap; label: string; active: boolean; onPress: () => void; color: typeof palette.light }) { return <Pressable onPress={onPress} style={styles.navItem}><Ionicons name={icon} size={22} color={active ? "#6C5CE7" : color.muted} /><Text style={[styles.navLabel, { color: active ? "#6C5CE7" : color.muted }]}>{label}</Text></Pressable>; }
+const palette = { light: { bg: "#F7F7FB", card: "#FFFFFF", text: "#171827", muted: "#85869A", border: "#ECECF3" }, dark: { bg: "#0F1020", card: "#191A2B", text: "#F7F7FB", muted: "#9A9BB0", border: "#2B2C41" } };
+const styles = StyleSheet.create({ safe: { flex: 1 }, container: { flex: 1 }, scroll: { padding: 20, paddingBottom: 110 }, topRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 22 }, eyebrow: { fontSize: 11, fontWeight: "800", letterSpacing: 2 }, title: { fontSize: 30, fontWeight: "800", marginTop: 4 }, iconButton: { padding: 12, borderRadius: 15 }, hero: { height: 174, borderRadius: 25, padding: 22, overflow: "hidden", backgroundColor: "#4265D6", marginBottom: 14, position: "relative" }, heroPurple: { position: "absolute", right: -40, top: -50, width: 210, height: 230, borderRadius: 120, backgroundColor: "#7454D9", opacity: 0.9 }, heroKicker: { color: "#D7E0FF", fontSize: 10, fontWeight: "800", letterSpacing: 1.3 }, heroTitle: { color: "#fff", fontSize: 25, fontWeight: "800", lineHeight: 29, marginTop: 8 }, heroSub: { color: "#DCE3FF", fontSize: 12, marginTop: 10, maxWidth: 220 }, heroMark: { position: "absolute", right: 22, bottom: 24, width: 47, height: 47 }, markBig: { position: "absolute", right: 0, bottom: 0, width: 34, height: 34, backgroundColor: "#fff", borderRadius: 10, opacity: 0.95 }, markSmall: { position: "absolute", left: 0, top: 0, width: 29, height: 29, backgroundColor: "#B7C4FF", borderRadius: 9, borderWidth: 3, borderColor: "#4265D6" }, addButton: { height: 58, borderRadius: 18, backgroundColor: "#6C5CE7", flexDirection: "row", alignItems: "center", paddingHorizontal: 18, gap: 12, shadowColor: "#6C5CE7", shadowOpacity: 0.25, shadowRadius: 12, elevation: 4 }, addText: { flex: 1, color: "#fff", fontWeight: "800", fontSize: 16 }, sectionRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 28, marginBottom: 12 }, sectionTitle: { fontSize: 18, fontWeight: "800" }, count: { fontSize: 12 }, empty: { borderRadius: 20, padding: 27, alignItems: "center", borderWidth: 1, borderStyle: "dashed" }, emptyIcon: { width: 58, height: 58, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: "#F0EDFF", marginBottom: 13 }, emptyTitle: { fontSize: 16, fontWeight: "800" }, emptySub: { fontSize: 13, textAlign: "center", lineHeight: 19, marginTop: 7 }, grid: { flexDirection: "row", flexWrap: "wrap", gap: 12 }, cloneCard: { width: "47.8%", minHeight: 172, borderRadius: 20, padding: 15, borderWidth: 1 }, appIcon: { width: 54, height: 54, borderRadius: 17, alignItems: "center", justifyContent: "center", marginBottom: 13 }, cloneBadge: { position: "absolute", top: 15, right: 12, backgroundColor: "#F0EDFF", paddingHorizontal: 6, paddingVertical: 3, borderRadius: 6 }, badgeText: { color: "#6C5CE7", fontSize: 8, fontWeight: "900" }, cloneName: { fontSize: 14, fontWeight: "800" }, cloneStatus: { fontSize: 11, marginTop: 5 }, pageHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 20, paddingBottom: 12 }, pageTitle: { fontSize: 20, fontWeight: "800" }, pickerList: { padding: 20, paddingBottom: 130 }, searchBox: { flexDirection: "row", alignItems: "center", paddingHorizontal: 14, borderRadius: 15, height: 50, marginBottom: 14 }, searchInput: { flex: 1, marginLeft: 9, fontSize: 14 }, chips: { gap: 8, paddingBottom: 18 }, chip: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 20, backgroundColor: "#ECECF3" }, chipActive: { backgroundColor: "#6C5CE7" }, chipText: { color: "#77788A", fontSize: 12, fontWeight: "700" }, chipTextActive: { color: "#fff" }, appRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 13, borderRadius: 17, borderWidth: 1, marginBottom: 10 }, appIconSmall: { width: 45, height: 45, borderRadius: 14, alignItems: "center", justifyContent: "center" }, appName: { fontSize: 15, fontWeight: "800" }, appCategory: { fontSize: 12, marginTop: 3 }, already: { fontSize: 10, color: "#6C5CE7", fontWeight: "800" }, bottomAction: { position: "absolute", left: 16, right: 16, bottom: 82, borderRadius: 20, padding: 13, flexDirection: "row", alignItems: "center", elevation: 6, shadowOpacity: 0.12, shadowRadius: 10 }, selectionText: { flex: 1, fontSize: 12, fontWeight: "700" }, cloneButton: { backgroundColor: "#6C5CE7", paddingHorizontal: 17, paddingVertical: 13, borderRadius: 13 }, cloneButtonText: { color: "#fff", fontWeight: "800", fontSize: 12 }, nav: { position: "absolute", bottom: 0, left: 0, right: 0, height: 72, borderTopWidth: 1, flexDirection: "row", justifyContent: "space-around", alignItems: "center", paddingBottom: 6 }, navItem: { alignItems: "center", gap: 4, paddingHorizontal: 25 }, navLabel: { fontSize: 11, fontWeight: "700" }, profileCard: { marginHorizontal: 20, marginTop: 10, padding: 17, borderRadius: 20, flexDirection: "row", alignItems: "center", gap: 13 }, profileIcon: { width: 48, height: 48, borderRadius: 16, backgroundColor: "#6C5CE7", alignItems: "center", justifyContent: "center" }, settingLabel: { marginHorizontal: 20, marginTop: 28, marginBottom: 9, fontSize: 11, fontWeight: "800", letterSpacing: 1 }, settingGroup: { marginHorizontal: 20, borderRadius: 19, overflow: "hidden" }, settingRow: { minHeight: 59, flexDirection: "row", alignItems: "center", gap: 13, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: "#EEEEF3" }, settingTitle: { flex: 1, fontSize: 14, fontWeight: "700" }, actionText: { color: "#6C5CE7", fontWeight: "800" }, dangerRow: { marginHorizontal: 20, padding: 18, borderRadius: 18, flexDirection: "row", gap: 12, alignItems: "center" }, dangerText: { color: "#EF4444", fontWeight: "800" }, note: { margin: 20, fontSize: 12, lineHeight: 18 }, modalBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,.5)", justifyContent: "center", padding: 24 }, modal: { borderRadius: 22, padding: 20 }, modalTitle: { fontSize: 18, fontWeight: "800", marginBottom: 15 }, renameInput: { borderWidth: 1, borderRadius: 12, padding: 12, fontSize: 15 }, modalActions: { flexDirection: "row", justifyContent: "flex-end", gap: 25, marginTop: 18 }, cancelText: { color: "#85869A", fontWeight: "700" } });
